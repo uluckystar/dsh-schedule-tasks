@@ -5,8 +5,7 @@
  */
 
 import type { HostObservable } from '@deepseek-ai/dsh-client-ui-slots'
-import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
-import type { ScheduleTask, ScheduleTasksListResult } from '../types.ts'
+import type { ScheduleTask } from '../types.ts'
 
 /** 面板读取的宿主快照。 */
 export interface ScheduleTasksSnapshot {
@@ -17,9 +16,9 @@ export interface ScheduleTasksSnapshot {
   readonly error?: string
 }
 
-/** 宿主读取接缝（apply 闭包用 ctx.remote 实现）。 */
+/** 宿主读取接缝（apply 闭包用 fetch 实现）。 */
 export interface ScheduleTasksPort {
-  list(): Promise<RemoteResult<ScheduleTasksListResult>>
+  list(): Promise<{ readonly ok: true; readonly value: readonly ScheduleTask[] } | { readonly ok: false; readonly error: { readonly code: string; readonly message: string } }>
 }
 
 /** 快照源：可订阅可观察对象 + 读取触发器。 */
@@ -67,20 +66,11 @@ export function createTasksStore(
             publish({
               tasks: snapshot.tasks,
               read: snapshot.read,
-              error: `RPC ${answered.error.code}: ${answered.error.message}`,
+              error: `${answered.error.code}: ${answered.error.message}`,
             })
             return
           }
-          if (!answered.value.ok) {
-            onError(answered.value.error)
-            publish({
-              tasks: snapshot.tasks,
-              read: snapshot.read,
-              error: `${answered.value.error.code}: ${answered.value.error.message}`,
-            })
-            return
-          }
-          publish({ tasks: answered.value.value, read: true })
+          publish({ tasks: answered.value, read: true })
         },
         (error: unknown) => {
           if (issued !== generation) return

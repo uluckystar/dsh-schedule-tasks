@@ -60,23 +60,11 @@ pnpm verify           # 离线冒烟验证（无需 DSH 实例）
 "dsh-schedule-tasks", ... })`，react 等走模块表 external，zod 已内联）、
 `lib/types/`（类型声明）。
 
-## 独立安装（社区仓库）
-
-```sh
-git clone https://github.com/uluckystar/dsh-schedule-tasks
-cd dsh-schedule-tasks
-pnpm install
-pnpm build
-dsh plugin --profile web add ./dsh-schedule-tasks   # 或你的实际 profile
-# 重启该 profile 使 bundle 元数据生效
-```
-
 ## 安装到 profile（加载说明）
 
-
 ```sh
 pnpm build
-dsh plugin --profile web add ./dsh-schedule-tasks   # 克隆本仓库后在该目录执行
+dsh plugin --profile web add /Volumes/aigo/work/dsh-vendor/schedule-tasks
 # 重启该 profile（manifest/bundles/client 元数据进程内缓存，需重启生效）
 ```
 
@@ -127,8 +115,3 @@ dsh plugin --profile web add ./dsh-schedule-tasks   # 克隆本仓库后在该�
 - 无 settings 页（settings 暴露需改仓库 apiproxy allowlist），配置/数据都在侧边栏面板管理。
 - 未做 shell 命令的二次确认/命令白名单（权限护栏后续任务）。
 - 触发动作不含“唤起 DSH agent 会话”（headless prompt），那是后续版本方向。
-
-## 出品
-
-由 [MyDSH](https://mydsh.dev) 社区开发维护——一个围绕 DeepSeek Harness 的
-非官方中文社区：插件大全、源码教程、经验交流。欢迎反馈与共建。

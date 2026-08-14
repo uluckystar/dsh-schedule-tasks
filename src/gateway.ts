@@ -1,14 +1,11 @@
 /**
- * 定时任务宿主席位：ScheduleTasksGateway。
- * - TypertRemoteService：`scheduleTasks` Remote 命名空间（浏览器面板经
- *   ctx.remote.scheduleTasks.* 读写）。无 typert-generator 生成物时网关走
- *   src-claims 回退（src-json codec），因此方法签名参数必须保持简单标识符
- *   （单一 `request` 对象参数）。
+ * 定时任务宿主席位：ScheduleTasksGateway（HTTP API 通道，context-doctor 范式）。
+ * - 浏览器面板经同源 JSON 接口 `/api/schedule-tasks/*` 读写（见 routes.ts）。
  * - cron 调度循环：ctx.timer.interval 每 tickIntervalMs 检查一次，命中即执行；
  *   每任务一把运行锁，杜绝重叠执行。
  * - 触发动作第一版：shell 命令（child_process exec，超时/输出截断）与
  *   站内通知（记录通知型日志）。
- * - 持久化：storage-domain 域 `schedule_tasks`（storage-json → $DSH_HOME/storages/）。
+ * - 持久化：自管 JSON 原子写（$DSH_HOME/storages/schedule_tasks.json）。
  * - 启动策略：重启后从当前时刻重算 nextRunAt，不补跑错过的触发（避免重启风暴）；
  *   手动触发 runNow 可随时补跑。
  */
@@ -22,7 +19,6 @@ import { join } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
 import s from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/cordis-plugin-timer'
-import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { nextRunAt, parseCron } from './cron.ts'
 import { taskListSchema } from './spec.ts'
 import type {
@@ -63,11 +59,8 @@ function failure(code: ScheduleTasksFailure['code'], message: string): ScheduleT
   return { code, message }
 }
 
-/**
- * 定时任务 Remote 服务。
- * @typert service scheduleTasks
- */
-export class ScheduleTasksGateway extends TypertRemoteService {
+/** 定时任务服务：调度循环 + 任务 CRUD + 触发执行（HTTP API 通道）。 */
+export class ScheduleTasksGateway extends Service {
   static inject = ['timer']
 
   /** Loader 校验的部署配置。 */
@@ -274,16 +267,14 @@ export class ScheduleTasksGateway extends TypertRemoteService {
   }
 
   /** 任务列表（按名称稳定排序），含下次触发与最近日志。 */
-  @Remote('list')
   async list(): Promise<ScheduleTasksListResult> {
     const tasks = [...this.tasks.values()].sort((left, right) => left.name.localeCompare(right.name))
     return ok(tasks)
   }
 
   /** 新建任务：校验 cron 与动作后落盘。 */
-  @Remote('create')
-  async create(request: ScheduleTaskInput): Promise<ScheduleTaskResult> {
-    const draft = this.buildDraft(request)
+  async create(input: ScheduleTaskInput): Promise<ScheduleTaskResult> {
+    const draft = this.buildDraft(input)
     if (!draft.ok) return draft
     const now = Date.now()
     const task: ScheduleTask = {
@@ -297,22 +288,21 @@ export class ScheduleTasksGateway extends TypertRemoteService {
   }
 
   /** 编辑任务：cron/动作变更时重新校验并重算 nextRunAt。 */
-  @Remote('update')
-  async update(request: { readonly id: TaskId; readonly patch: ScheduleTaskPatch }): Promise<ScheduleTaskResult> {
+  async update(id: TaskId, patch: ScheduleTaskPatch): Promise<ScheduleTaskResult> {
     return this.enqueue(async () => {
-      const current = this.tasks.get(request.id)
-      if (current === undefined) return rejected(failure('not-found', `任务 ${request.id} 不存在`))
+      const current = this.tasks.get(id)
+      if (current === undefined) return rejected(failure('not-found', `任务 ${id} 不存在`))
 
-      let next: ScheduleTask = { ...current, ...request.patch, updatedAt: Date.now() }
-      if (request.patch.cron !== undefined) {
-        const parsed = parseCron(request.patch.cron)
+      let next: ScheduleTask = { ...current, ...patch, updatedAt: Date.now() }
+      if (patch.cron !== undefined) {
+        const parsed = parseCron(patch.cron)
         if (!parsed.ok) return rejected(failure('invalid-cron', parsed.message))
-        next = { ...next, cron: request.patch.cron.trim() }
+        next = { ...next, cron: patch.cron.trim() }
       }
-      if (request.patch.action !== undefined && request.patch.action.kind === 'shell' && !this.config.allowShell) {
+      if (patch.action !== undefined && patch.action.kind === 'shell' && !this.config.allowShell) {
         return rejected(failure('invalid-action', 'shell 动作被配置禁用（allowShell=false）'))
       }
-      if (request.patch.name !== undefined && next.name.trim() === '') {
+      if (patch.name !== undefined && next.name.trim() === '') {
         return rejected(failure('invalid-action', '任务名称不能为空'))
       }
       next = this.recomputeNextRun(next)
@@ -323,12 +313,11 @@ export class ScheduleTasksGateway extends TypertRemoteService {
   }
 
   /** 启停：enabled 翻转后重算 nextRunAt（禁用 → null）。 */
-  @Remote('toggle')
-  async toggle(request: { readonly id: TaskId; readonly enabled: boolean }): Promise<ScheduleTaskResult> {
+  async toggle(id: TaskId, enabled: boolean): Promise<ScheduleTaskResult> {
     return this.enqueue(async () => {
-      const current = this.tasks.get(request.id)
-      if (current === undefined) return rejected(failure('not-found', `任务 ${request.id} 不存在`))
-      const next = this.recomputeNextRun({ ...current, enabled: request.enabled, updatedAt: Date.now() })
+      const current = this.tasks.get(id)
+      if (current === undefined) return rejected(failure('not-found', `任务 ${id} 不存在`))
+      const next = this.recomputeNextRun({ ...current, enabled, updatedAt: Date.now() })
       this.tasks.set(next.id, next)
       this.writeStore()
       return ok(next)
@@ -336,25 +325,23 @@ export class ScheduleTasksGateway extends TypertRemoteService {
   }
 
   /** 删除任务。 */
-  @Remote('delete')
-  async delete(request: { readonly id: TaskId }): Promise<ScheduleTaskDeleteResult> {
+  async delete(id: TaskId): Promise<ScheduleTaskDeleteResult> {
     return this.enqueue(async () => {
-      if (!this.tasks.has(request.id)) return rejected(failure('not-found', `任务 ${request.id} 不存在`))
-      this.tasks.delete(request.id)
+      if (!this.tasks.has(id)) return rejected(failure('not-found', `任务 ${id} 不存在`))
+      this.tasks.delete(id)
       this.writeStore()
-      return ok({ deleted: request.id })
+      return ok({ deleted: id })
     })
   }
 
   /** 手动立即触发（禁用任务也可触发）；返回本次执行记录并落盘。 */
-  @Remote('runNow')
-  async runNow(request: { readonly id: TaskId }): Promise<ScheduleTaskRunResult> {
-    const task = this.tasks.get(request.id)
-    if (task === undefined) return rejected(failure('not-found', `任务 ${request.id} 不存在`))
-    if (this.running.has(request.id)) return rejected(failure('busy', `任务 ${request.id} 正在执行`))
+  async runNow(id: TaskId): Promise<ScheduleTaskRunResult> {
+    const task = this.tasks.get(id)
+    if (task === undefined) return rejected(failure('not-found', `任务 ${id} 不存在`))
+    if (this.running.has(id)) return rejected(failure('busy', `任务 ${id} 正在执行`))
     const entry = await this.perform(task, Date.now())
     await this.enqueue(async () => {
-      const current = this.tasks.get(request.id)
+      const current = this.tasks.get(id)
       if (current === undefined) return
       const logs = [...current.logs, entry].slice(-this.config.maxLogsPerTask)
       const updated: ScheduleTask = {
@@ -365,7 +352,7 @@ export class ScheduleTasksGateway extends TypertRemoteService {
         updatedAt: Date.now(),
         nextRunAt: this.recomputeNextRun({ ...current, logs, lastRunAt: entry.at, lastResult: entry }).nextRunAt,
       }
-      this.tasks.set(request.id, updated)
+      this.tasks.set(id, updated)
       this.writeStore()
     })
     return ok(entry)
