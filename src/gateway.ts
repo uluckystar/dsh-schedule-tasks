@@ -13,8 +13,8 @@
 import { exec as execCallback } from 'node:child_process'
 import { promisify } from 'node:util'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, readFileSync, renameSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync, existsSync } from 'node:fs'
+import { writeJsonAtomically } from './persistence.ts'
 import { join } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
 import s from '@deepseek-ai/schemastery'
@@ -124,12 +124,10 @@ export class ScheduleTasksGateway extends Service {
   private writeStore(): void {
     if (this.storePath === '') return
     try {
-      mkdirSync(join(this.storePath, '..'), { recursive: true })
-      const tmp = join(mkdtempSync(join(tmpdir(), 'dsh-st-')), 'store.json')
-      writeFileSync(tmp, JSON.stringify([...this.tasks.values()], null, 2), 'utf8')
-      renameSync(tmp, this.storePath)
+      writeJsonAtomically(this.storePath, [...this.tasks.values()])
     } catch (error) {
       this.ctx.logger.warn(`[schedule-tasks] 持久化写入失败: ${String(error)}`)
+      throw error
     }
   }
 

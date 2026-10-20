@@ -1,5 +1,4 @@
 node_modules/
 *.tsbuildinfo
 .DS_Store
-lib/
 *.log
