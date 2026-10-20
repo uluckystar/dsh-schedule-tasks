@@ -337,23 +337,28 @@ export class ScheduleTasksGateway extends Service {
     const task = this.tasks.get(id)
     if (task === undefined) return rejected(failure('not-found', `任务 ${id} 不存在`))
     if (this.running.has(id)) return rejected(failure('busy', `任务 ${id} 正在执行`))
-    const entry = await this.perform(task, Date.now())
-    await this.enqueue(async () => {
-      const current = this.tasks.get(id)
-      if (current === undefined) return
-      const logs = [...current.logs, entry].slice(-this.config.maxLogsPerTask)
-      const updated: ScheduleTask = {
-        ...current,
-        lastRunAt: entry.at,
-        lastResult: entry,
-        logs,
-        updatedAt: Date.now(),
-        nextRunAt: this.recomputeNextRun({ ...current, logs, lastRunAt: entry.at, lastResult: entry }).nextRunAt,
-      }
-      this.tasks.set(id, updated)
-      this.writeStore()
-    })
-    return ok(entry)
+    this.running.add(id)
+    try {
+      const entry = await this.perform(task, Date.now())
+      await this.enqueue(async () => {
+        const current = this.tasks.get(id)
+        if (current === undefined) return
+        const logs = [...current.logs, entry].slice(-this.config.maxLogsPerTask)
+        const updated: ScheduleTask = {
+          ...current,
+          lastRunAt: entry.at,
+          lastResult: entry,
+          logs,
+          updatedAt: Date.now(),
+          nextRunAt: this.recomputeNextRun({ ...current, logs, lastRunAt: entry.at, lastResult: entry }).nextRunAt,
+        }
+        this.tasks.set(id, updated)
+        this.writeStore()
+      })
+      return ok(entry)
+    } finally {
+      this.running.delete(id)
+    }
   }
 }
 

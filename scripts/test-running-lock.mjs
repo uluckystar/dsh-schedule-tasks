@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { ScheduleTasksGateway } from '../lib/gateway.js';
+const gateway=Object.create(ScheduleTasksGateway.prototype);
+gateway.running=new Set();gateway.tasks=new Map([['test',{id:'test',logs:[]}]]);
+gateway.config={maxLogsPerTask:20};gateway.enqueue=async f=>f();gateway.writeStore=()=>{};
+gateway.recomputeNextRun=()=>({nextRunAt:null});
+let release;let starts=0;
+gateway.perform=async()=>{starts++;await new Promise(r=>release=r);return {id:'log',at:Date.now(),ok:true,detail:'ok'}};
+const first=gateway.runNow('test');
+const second=await gateway.runNow('test');
+assert.equal(second.ok,false);assert.equal(second.error.code,'busy');assert.equal(starts,1);
+release();await first;assert.equal(gateway.running.size,0);
+gateway.perform=async()=>{throw Error('execution failed')};
+await assert.rejects(gateway.runNow('test'));assert.equal(gateway.running.size,0);
+console.log('Manual task execution: concurrent trigger rejected and locks released on success/failure');
