@@ -13,7 +13,7 @@
 import { exec as execCallback } from 'node:child_process'
 import { promisify } from 'node:util'
 import { randomUUID } from 'node:crypto'
-import { readFileSync, existsSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { writeJsonAtomically } from './persistence.ts'
 import { join } from 'node:path'
 import { Context, Service } from '@deepseek-ai/cordis'
@@ -30,6 +30,10 @@ import type {
 const execAsync = promisify(execCallback)
 
 /** 部署可调项（cordis.yml config 可改，见 cordis.patch.yml）。 */
+declare module '@deepseek-ai/cordis' {
+  interface Context { scheduleTasks: ScheduleTasksGateway }
+}
+
 export interface ScheduleTasksConfig {
   /** 每任务保留的最近执行日志条数。 */
   readonly maxLogsPerTask: number
@@ -107,16 +111,17 @@ export class ScheduleTasksGateway extends Service {
     this.ctx.timer.interval(() => { void this.tick() }, tickMs)
   }
 
-  /** 读取持久化文件（容错：缺失/损坏返回空表）。 */
+  /** Missing storage starts empty; unreadable or corrupt storage must never be overwritten. */
   private loadStore(): ScheduleTask[] {
+    if (!this.storePath) throw new Error('Task storage path unavailable; set DSH_HOME')
     try {
-      if (!existsSync(this.storePath)) return []
       const raw = JSON.parse(readFileSync(this.storePath, 'utf8')) as unknown
       const parsed = taskListSchema.safeParse(raw)
-      if (!parsed.success) return []
+      if (!parsed.success) throw new Error('Task storage schema invalid; original file preserved')
       return [...parsed.data]
-    } catch {
-      return []
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+      throw error
     }
   }
 

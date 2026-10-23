@@ -13,6 +13,11 @@ import { Context, Service } from '@deepseek-ai/cordis';
 import s from '@deepseek-ai/schemastery';
 import type { ScheduleTaskDeleteResult, ScheduleTaskInput, ScheduleTaskPatch, ScheduleTaskResult, ScheduleTaskRunResult, ScheduleTasksListResult, TaskId } from './types.ts';
 /** 部署可调项（cordis.yml config 可改，见 cordis.patch.yml）。 */
+declare module '@deepseek-ai/cordis' {
+    interface Context {
+        scheduleTasks: ScheduleTasksGateway;
+    }
+}
 export interface ScheduleTasksConfig {
     /** 每任务保留的最近执行日志条数。 */
     readonly maxLogsPerTask: number;
@@ -46,7 +51,7 @@ export declare class ScheduleTasksGateway extends Service {
     constructor(ctx: Context, config: ScheduleTasksConfig);
     /** 装载持久化任务并启动调度循环。 */
     protected [Service.init](): Promise<void>;
-    /** 读取持久化文件（容错：缺失/损坏返回空表）。 */
+    /** Missing storage starts empty; unreadable or corrupt storage must never be overwritten. */
     private loadStore;
     /** 原子写持久化文件：先写临时文件再 rename。 */
     private writeStore;

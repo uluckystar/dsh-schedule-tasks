@@ -30,3 +30,10 @@ node --experimental-strip-types scripts/test-persistence.mjs
 仓库声明和编译通过不能替代指定 DSH 版本的安装与启动实测。本轮修复覆盖已部署环境的跨盘持久化问题；不宣称对所有 DSH 历史或未来版本兼容。报告问题时请提供 DSH/Node/插件版本、操作系统和去除凭据后的复现日志。
 
 MIT License；社区反馈：https://mydsh.dev/feedback
+
+
+### 0.1.2 生命周期与数据保护
+
+插件入口通过 Cordis 类插件生命周期初始化调度服务，停用时由同一作用域释放计时器。缺失的任务文件可以初始化为空；已有文件 JSON 损坏、结构不符或不可读取时停止初始化并保留原文件，避免用空表覆盖。`zod` 作为运行依赖随插件安装，不要求宿主额外提供。
+
+发行包隔离验收：`npm run verify:lifecycle`。验收只使用临时 DSH_HOME，不读写正式任务文件。此版本不会自动替换既有部署。

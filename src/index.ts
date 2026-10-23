@@ -27,13 +27,12 @@ export const inject = ['timer'] as const
 
 /** 插件入口。 */
 export function apply(ctx: Context, config: Partial<ScheduleTasksConfig> = {}): void {
-  // 1. 调度服务
-  // Service 构造即注册到插件上下文（供路由与外部读取），无需显式 provide
-  const gateway = new ScheduleTasksGateway(ctx, config as ScheduleTasksConfig)
+  // Let Cordis invoke Service.init and own the service/timer lifecycle.
+  // Constructing a Service directly registers it but does not initialize it.
+  ctx.plugin(ScheduleTasksGateway, ScheduleTasksGateway.Config(config as ScheduleTasksConfig))
 
-  // 2. HTTP 路由（浏览器面板数据通道；webServer 是可选能力，headless 自动跳过）
-  const routes = makeScheduleRoutes(gateway)
-  ctx.inject(['webServer'], (httpCtx) => {
+  ctx.inject(['scheduleTasks', 'webServer'], (httpCtx) => {
+    const routes = makeScheduleRoutes(httpCtx.scheduleTasks)
     httpCtx.effect(() => {
       const disposers = routes.map((route) => httpCtx.webServer.register(route))
       return () => {
