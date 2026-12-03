@@ -1,6 +1,6 @@
 {
   "name": "mydsh-dsh-schedule-tasks",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "MyDSH 定时任务插件：标准 cron 5 段式调度 + shell/命令/站内通知动作 + Web 侧边栏管理。",
   "type": "module",
   "main": "lib/index.js",
@@ -48,17 +48,17 @@
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.1",
     "@deepseek-ai/cordis-plugin-timer": "^1.1.3",
-    "@deepseek-ai/dsh-api-remotes": "^0.1.0-rc.5",
-    "@deepseek-ai/dsh-client-locale": "^0.1.0-rc.5",
-    "@deepseek-ai/dsh-client-runtime": "^0.1.0-rc.5",
-    "@deepseek-ai/dsh-client-ui-primitives": "^0.1.0-rc.5",
-    "@deepseek-ai/dsh-client-ui-sidebar": "^0.1.0-rc.5",
-    "@deepseek-ai/dsh-client-ui-slots": "^0.1.0-rc.5",
-    "@deepseek-ai/dsh-storage": "^0.1.0-rc.5",
-    "@deepseek-ai/dsh-typert-protocol": "^0.1.0-rc.5",
+    "@deepseek-ai/dsh-api-remotes": "^0.1.0-rc.7",
+    "@deepseek-ai/dsh-client-locale": "^0.1.0-rc.7",
+    "@deepseek-ai/dsh-client-runtime": "^0.1.0-rc.7",
+    "@deepseek-ai/dsh-client-ui-primitives": "^0.1.0-rc.7",
+    "@deepseek-ai/dsh-client-ui-sidebar": "^0.1.0-rc.7",
+    "@deepseek-ai/dsh-client-ui-slots": "^0.1.0-rc.7",
+    "@deepseek-ai/dsh-storage": "^0.1.0-rc.7",
+    "@deepseek-ai/dsh-typert-protocol": "^0.1.0-rc.7",
     "@deepseek-ai/schemastery": "^3.18.1",
     "react": "^18.2.0",
-    "@deepseek-ai/dsh-host-webserver": "^0.1.0-rc.5"
+    "@deepseek-ai/dsh-host-webserver": "^0.1.0-rc.7"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
