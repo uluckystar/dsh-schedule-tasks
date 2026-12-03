@@ -48,7 +48,7 @@ const GENERATED_REMOTE = /^@deepseek-ai\/dsh-[a-z0-9]+(?:-[a-z0-9]+)*\/remote$/
 const CSS_VIRTUAL_PREFIX = '\0dsh-css:'
 const CSS_VIRTUAL_SUFFIX = '.mjs'
 
-const PLUGIN_ID = 'dsh-schedule-tasks'
+const PLUGIN_ID = 'mydsh-dsh-schedule-tasks'
 
 const config: UserConfig = {
   name: `${PLUGIN_ID}/client`,

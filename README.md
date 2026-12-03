@@ -1,4 +1,4 @@
-# dsh-schedule-tasks
+# mydsh-dsh-schedule-tasks
 
 MyDSH 非官方社区维护的 DeepSeek Harness 定时任务插件，与 DeepSeek 官方无隶属关系。
 
@@ -8,7 +8,19 @@ MyDSH 非官方社区维护的 DeepSeek Harness 定时任务插件，与 DeepSee
 
 任务保存在 `$DSH_HOME/storages/schedule_tasks.json`，使用目标目录内的临时文件和原子替换，避免跨文件系统 `EXDEV`。文件权限为0600。落盘失败向调用方传递，不能仅记录警告然后报告保存成功。部署前仍应验证当前运行环境、磁盘与权限；不能把 API 内存状态当成落盘证据。
 
-## 开发与安装
+## 安装
+
+```sh
+# 从 npm 安装（推荐）
+dsh plugin --profile web add mydsh-dsh-schedule-tasks
+
+# 或从 GitHub 安装
+dsh plugin --profile web add github:uluckystar/dsh-schedule-tasks
+```
+
+安装后重启 profile。npm 包名与 GitHub 仓库名不同：包名是 `mydsh-dsh-schedule-tasks`，仓库仍是 `uluckystar/dsh-schedule-tasks`。
+
+## 开发
 
 Node 22及以上，pnpm 10及以上；内部 DSH 依赖从源码 checkout 链接。设置 `DSH_CHECKOUT=/path/to/deepseek-harness` 后执行：
 
@@ -37,3 +49,7 @@ MIT License；社区反馈：https://mydsh.dev/feedback
 插件入口通过 Cordis 类插件生命周期初始化调度服务，停用时由同一作用域释放计时器。缺失的任务文件可以初始化为空；已有文件 JSON 损坏、结构不符或不可读取时停止初始化并保留原文件，避免用空表覆盖。`zod` 作为运行依赖随插件安装，不要求宿主额外提供。
 
 发行包隔离验收：`npm run verify:lifecycle`。验收只使用临时 DSH_HOME，不读写正式任务文件。此版本不会自动替换既有部署。
+
+### 0.1.4 npm 发布
+
+npm 包名为 `mydsh-dsh-schedule-tasks`，`cordis.patch.yml` 与浏览器 bundle id 已同步；GitHub 仓库名保持 `uluckystar/dsh-schedule-tasks` 不变。安装优先使用 `dsh plugin --profile web add mydsh-dsh-schedule-tasks`。
